@@ -1,14 +1,19 @@
 """Compatibility layer for newer Kurigram versions.
 
-Newer Kurigram releases removed the old ``disable_web_page_preview`` argument
-(it was replaced by ``link_preview_options``). A lot of plugins in this repo still
-pass ``disable_web_page_preview=...``, which raises::
+1. Newer Kurigram releases removed the old ``disable_web_page_preview`` argument
+   (replaced by ``link_preview_options``). Many plugins still pass it, which raises::
 
-    TypeError: Message.reply() got an unexpected keyword argument 'disable_web_page_preview'
+       TypeError: Message.reply() got an unexpected keyword argument 'disable_web_page_preview'
 
-This module translates the old argument to the new one at runtime, so every
-plugin keeps working without editing hundreds of call sites. If the installed
-Kurigram still supports the old argument, nothing is patched.
+2. Newer Kurigram changed the positional order of ``InlineKeyboardButton`` so
+   ``InlineKeyboardButton("text", "data")`` no longer sets ``callback_data`` (the 2nd
+   positional argument became ``icon_custom_emoji_id``), which raises::
+
+       ValueError: invalid literal for int() with base 10: 'help_data:bothelp'
+
+This module translates both at runtime, so every plugin keeps working without
+editing hundreds of call sites. If the installed Kurigram already behaves the
+old way, nothing is patched.
 """
 
 import functools
@@ -61,7 +66,37 @@ def _patch_init(cls, options_cls) -> None:
     cls.__init__ = init
 
 
+def _patch_inline_button() -> None:
+    """Make InlineKeyboardButton(text, callback_data) work again."""
+    try:
+        from pyrogram.types import InlineKeyboardButton
+    except ImportError:
+        return
+
+    original = InlineKeyboardButton.__init__
+    try:
+        params = list(inspect.signature(original).parameters)
+    except (TypeError, ValueError):
+        return
+    # params = [self, text, <second positional>, ...]
+    if len(params) < 3 or params[2] == "callback_data":
+        return
+
+    @functools.wraps(original)
+    def init(self, *args, **kwargs):
+        if "callback_data" not in kwargs:
+            idx = 0 if "text" in kwargs else 1
+            if len(args) > idx and isinstance(args[idx], (str, bytes)):
+                kwargs["callback_data"] = args[idx]
+                args = args[:idx] + args[idx + 1 :]
+        original(self, *args, **kwargs)
+
+    InlineKeyboardButton.__init__ = init
+
+
 def apply_compat() -> None:
+    _patch_inline_button()
+
     try:
         from pyrogram import Client
         from pyrogram.types import CallbackQuery, InputTextMessageContent, Message
