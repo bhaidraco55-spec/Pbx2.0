@@ -25,7 +25,7 @@ from Pbxbot.functions.scraping import is_valid_url
 from . import Config, HelpMenu, Symbols, db, handler, Pbxbot, on_message
 
 
-imdb = Cinemagoer()
+imdb = Cinemagoer(accessSystem="http")
 mov_titles = [
     "localized title",
     "canonical title",
