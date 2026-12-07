@@ -14,27 +14,39 @@ from Pbxbot.functions.utility import BList, Flood, TGraph
 
 import asyncio
 
+
 async def main():
-    await Pbxbot.startup()
-    await db.connect()
-    await UserSetup()
-    await GachaBotsSetup()
-    await TemplateSetup()
-    await Flood.updateFromDB()
-    await BList.updateBlacklists()
-    await TGraph.setup()
-    await initialize_git(Config.PLUGINS_REPO)
-    await Pbxbot.start_message(__version__)
-    await idle()
+    try:
+        # Connect database FIRST
+        await db.connect()
+
+        # Start bot and user clients
+        await Pbxbot.startup()
+
+        await UserSetup()
+        await GachaBotsSetup()
+        await TemplateSetup()
+
+        await Flood.updateFromDB()
+        await BList.updateBlacklists()
+        await TGraph.setup()
+
+        await initialize_git(Config.PLUGINS_REPO)
+        await Pbxbot.start_message(__version__)
+
+        await idle()
+
+    finally:
+        # Gracefully stop all clients
+        clients = [Pbxbot.bot] + Pbxbot.users
+
+        for client in clients:
+            try:
+                if client.is_connected:
+                    await client.stop()
+            except Exception as e:
+                print(f"Client shutdown error: {e}")
+
 
 if __name__ == "__main__":
-    import sys
-
-    if sys.version_info >= (3, 7):
-        loop = asyncio.get_event_loop()
-        try:
-            loop.run_until_complete(main())
-        finally:
-            loop.close()
-    else:
-        asyncio.run(main())
+    asyncio.run(main())
