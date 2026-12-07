@@ -14,6 +14,7 @@ from googlesearch import search
 from googletrans import LANGCODES, LANGUAGES, Translator
 from imdb import Cinemagoer, Movie
 from pyrogram import Client
+from pyrogram.enums import ParseMode
 from pyrogram.types import InputMediaPhoto, Message
 from wikipedia import exceptions, summary
 
