@@ -1,5 +1,10 @@
 from pyrogram import idle
 
+from Pbxbot.core.compat import apply_compat
+
+# Must run before any handler uses reply/edit methods
+apply_compat()
+
 from Pbxbot import __version__
 from Pbxbot.core import (
     Config,

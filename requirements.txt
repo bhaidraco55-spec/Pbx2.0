@@ -3,7 +3,7 @@ six
 pymediainfo
 gtts
 pydub
-cinemagoer
+cinemagoer==2023.5.1
 edge-tts
 emoji
 geopy
