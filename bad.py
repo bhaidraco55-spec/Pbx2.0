@@ -6,4 +6,5 @@ from pyrogram import filters
 
 load_dotenv()
 
-SUKH = getenv("SUKH", "mongodb+srv://Badmunda_13:badmunda50@cluster0.9oyzqux.mongodb.net/?retryWrites=true&w=majority")
+# Set SUKH (MongoDB URI) in your .env / hosting config vars. Never hardcode credentials here.
+SUKH = getenv("SUKH", "")
