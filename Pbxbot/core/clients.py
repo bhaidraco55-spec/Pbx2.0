@@ -69,29 +69,37 @@ class PbxClient(Client):
 
     async def load_plugin(self) -> None:
         count = 0
+        failed = []
         files = glob.glob("Pbxbot/plugins/user/*.py")
         unload = await db.get_env(ENV.unload_plugins) or ""
         unload = unload.split(" ")
         for file in files:
-            with open(file) as f:
-                path = Path(f.name)
-                shortname = path.stem.replace(".py", "")
-                if shortname in unload:
-                    os.remove(Path(f"Pbxbot/plugins/user/{shortname}.py"))
-                    continue
-                if shortname.startswith("__"):
-                    continue
-                fpath = Path(f"Pbxbot/plugins/user/{shortname}.py")
+            path = Path(file)
+            shortname = path.stem.replace(".py", "")
+            if shortname.startswith("__"):
+                continue
+            if shortname in unload:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+                continue
+            # One broken plugin must never stop the whole bot from starting
+            try:
                 name = "Pbxbot.plugins.user." + shortname
-                spec = importlib.util.spec_from_file_location(name, fpath)
+                spec = importlib.util.spec_from_file_location(name, path)
                 load = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(load)
-                sys.modules["Pbxbot.plugins.user." + shortname] = load
+                sys.modules[name] = load
                 count += 1
-            f.close()
+            except Exception as e:
+                failed.append(shortname)
+                LOGS.error(f"Failed to load plugin '{shortname}': {type(e).__name__}: {e}")
         LOGS.info(
             f"{Symbols.bullet * 3} Loaded User Plugin: '{count}' {Symbols.bullet * 3}"
         )
+        if failed:
+            LOGS.warning(f"Skipped broken plugins: {', '.join(failed)}")
 
     async def validate_logger(self, client: Client) -> bool:
         try:

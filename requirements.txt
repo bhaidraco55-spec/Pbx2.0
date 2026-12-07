@@ -13,6 +13,7 @@ googlesearch-python
 googletrans @ git+https://gitlab.com/badmunda98/py-googletrans
 heroku3
 httpx
+aiohttp
 lottie
 lyricsgenius
 motor

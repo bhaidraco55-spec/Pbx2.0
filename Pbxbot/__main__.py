@@ -13,10 +13,30 @@ from Pbxbot.functions.tools import initialize_git
 from Pbxbot.functions.utility import BList, Flood, TGraph
 
 import asyncio
+import os
+
+from aiohttp import web
+
+
+async def start_web_server():
+    """Tiny health-check server so Render/Heroku web services detect an open port."""
+    port = int(os.environ.get("PORT", 10000))
+    app = web.Application()
+
+    async def index(_):
+        return web.Response(text="PbxBot is running")
+
+    app.router.add_get("/", index)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", port).start()
 
 
 async def main():
     try:
+        # Open the port first so the host does not kill the service
+        await start_web_server()
+
         # Connect database FIRST
         await db.connect()
 
