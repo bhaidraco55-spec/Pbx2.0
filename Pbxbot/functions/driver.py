@@ -1,5 +1,6 @@
 import datetime
 import json
+import os
 import random
 import re
 import time
@@ -73,7 +74,7 @@ class ChromeDriver:
                 "prefs", {"download.default_directory": "./"}
             )
             service = Service(Config.CHROME_DRIVER)
-            driver = webdriver.Chrome(options, service)
+            driver = webdriver.Chrome(options=options, service=service)
             return driver, None
         except Exception as e:
             return None, f"ChromeDriverErr: {e}"
@@ -191,10 +192,20 @@ class YoutubeDriver:
 
     def _search(self):
         encoded_search = urllib.parse.quote_plus(self.search_terms)
-        response = requests.get(self.base_url.format(encoded_search)).text
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
 
-        while "ytInitialData" not in response:
-            response = requests.get(self.base_url.format(encoded_search)).text
+        response = ""
+        for _ in range(3):
+            response = requests.get(
+                self.base_url.format(encoded_search), headers=headers, timeout=15
+            ).text
+            if "ytInitialData" in response:
+                break
+        else:
+            return []
 
         results = self._parse_html(response)
 
@@ -263,14 +274,20 @@ class YoutubeDriver:
 
         youtube_regex = (
             r"(https?://)?(www\.)?"
-            "(youtube|youtu|youtube-nocookie)\.(com|be)/"
-            '(video|embed|shorts/|watch\?v=|v/|e/|u/\\w+/|\\w+/)?([^"&?\\s]{11})'
+            r"(youtube|youtu|youtube-nocookie)\.(com|be)/"
+            r'(video|embed|shorts/|watch\?v=|v/|e/|u/\w+/|\w+/)?([^"&?\s]{11})'
         )
-        match = re.match(youtube_regex, url)
+        match = re.match(youtube_regex, url.strip())
         if match:
-            return True, match.group(6)
+            return True, f"https://www.youtube.com/watch?v={match.group(6)}"
         else:
             return False, "Invalid YouTube URL!"
+
+    @staticmethod
+    def _cookie_opts() -> dict:
+        if os.path.exists("cookies.txt") and os.path.getsize("cookies.txt") > 100:
+            return {"cookiefile": "cookies.txt"}
+        return {}
 
     @staticmethod
     def song_options() -> dict:
@@ -291,6 +308,7 @@ class YoutubeDriver:
             "outtmpl": "%(id)s",
             "quiet": True,
             "logtostderr": False,
+            **YoutubeDriver._cookie_opts(),
         }
 
     @staticmethod
@@ -311,6 +329,7 @@ class YoutubeDriver:
             "outtmpl": "%(id)s.mp4",
             "quiet": True,
             "logtostderr": False,
+            **YoutubeDriver._cookie_opts(),
         }
 
 
